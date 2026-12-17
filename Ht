@@ -1,0 +1,734 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- ==============================
+-- CONFIGURAÇÕES CENTRAIS
+-- ==============================
+local Config = {
+	TeamCheck = false,
+	FOV = {
+		Enabled = false, -- Se desativado, o Aimbot NÃO pega
+		Radius = 110,
+		ShowCircle = true,
+		OffsetX = 0,
+		OffsetY = 0
+	},
+	Aimbot = {
+		Enabled = false,
+		Smoothness = 0.25,
+		TargetPart = "Head", -- "Head" ou "Torso"
+		WallCheck = true -- Ativado: NÃO gruda atrás da parede | Desativado: gruda atrás da parede
+	},
+	ESP = {
+		Enabled = false,
+		Skeleton = true,
+		HighlightEnemyRed = true
+	}
+}
+
+-- ==============================
+-- LIMPEZA DE INSTÂNCIA ANTERIOR
+-- ==============================
+local UI_NAME = "HT_E_2N_Hub"
+local parentTarget = (gethui and gethui()) or CoreGui
+local oldGui = parentTarget:FindFirstChild(UI_NAME)
+if oldGui then
+	oldGui:Destroy()
+end
+
+-- ==============================
+-- PALETA DE CORES (ROXO PREMIUM)
+-- ==============================
+local Theme = {
+	Bg = Color3.fromRGB(15, 11, 24),
+	Header = Color3.fromRGB(25, 18, 42),
+	Folder = Color3.fromRGB(23, 17, 38),
+	FolderOpen = Color3.fromRGB(33, 24, 56),
+	Element = Color3.fromRGB(36, 28, 58),
+	Accent = Color3.fromRGB(150, 72, 255),
+	AccentBright = Color3.fromRGB(188, 128, 255),
+	Text = Color3.fromRGB(248, 245, 255),
+	SubText = Color3.fromRGB(172, 158, 204),
+	Off = Color3.fromRGB(58, 48, 84),
+	Stroke = Color3.fromRGB(82, 58, 138)
+}
+
+-- ==============================
+-- CONSTRUÇÃO DA INTERFACE (GUI)
+-- ==============================
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = UI_NAME
+ScreenGui.ResetOnSpawn = false
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = parentTarget
+
+local function makeDraggable(dragHandle: GuiObject, moveTarget: GuiObject)
+	local dragging = false
+	local dragStart, startPos
+
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = moveTarget.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			moveTarget.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end)
+end
+
+-- Botão Flutuante (Abrir / Fechar)
+local ToggleMenuBtn = Instance.new("TextButton")
+ToggleMenuBtn.Name = "ToggleMenuBtn"
+ToggleMenuBtn.Size = UDim2.new(0, 54, 0, 54)
+ToggleMenuBtn.Position = UDim2.new(0, 22, 0.5, -27)
+ToggleMenuBtn.BackgroundColor3 = Theme.Header
+ToggleMenuBtn.Text = "HT&2N"
+ToggleMenuBtn.Font = Enum.Font.GothamBold
+ToggleMenuBtn.TextSize = 12
+ToggleMenuBtn.TextColor3 = Theme.AccentBright
+ToggleMenuBtn.AutoButtonColor = false
+ToggleMenuBtn.Parent = ScreenGui
+Instance.new("UICorner", ToggleMenuBtn).CornerRadius = UDim.new(1, 0)
+
+local btnStroke = Instance.new("UIStroke", ToggleMenuBtn)
+btnStroke.Color = Theme.Accent
+btnStroke.Thickness = 2
+makeDraggable(ToggleMenuBtn, ToggleMenuBtn)
+
+-- Janela Principal
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 356, 0, 448)
+MainFrame.Position = UDim2.new(0.5, -178, 0.5, -224)
+MainFrame.BackgroundColor3 = Theme.Bg
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 14)
+
+local mainStroke = Instance.new("UIStroke", MainFrame)
+mainStroke.Color = Theme.Stroke
+mainStroke.Thickness = 1.6
+
+-- Cabeçalho
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 48)
+TopBar.BackgroundColor3 = Theme.Header
+TopBar.BorderSizePixel = 0
+TopBar.Parent = MainFrame
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 14)
+
+local topFix = Instance.new("Frame", TopBar)
+topFix.Size = UDim2.new(1, 0, 0, 12)
+topFix.Position = UDim2.new(0, 0, 1, -12)
+topFix.BackgroundColor3 = Theme.Header
+topFix.BorderSizePixel = 0
+
+local accentLine = Instance.new("Frame", TopBar)
+accentLine.Size = UDim2.new(1, 0, 0, 2)
+accentLine.Position = UDim2.new(0, 0, 1, -2)
+accentLine.BackgroundColor3 = Theme.Accent
+accentLine.BorderSizePixel = 0
+
+local Title = Instance.new("TextLabel", TopBar)
+Title.Size = UDim2.new(1, -90, 1, 0)
+Title.Position = UDim2.new(0, 14, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "HT E 2N"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 15
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.TextColor3 = Theme.Text
+
+local SubBadge = Instance.new("TextLabel", TopBar)
+SubBadge.Size = UDim2.new(0, 46, 0, 20)
+SubBadge.Position = UDim2.new(0, 84, 0.5, -10)
+SubBadge.BackgroundColor3 = Theme.Element
+SubBadge.Text = "HUB"
+SubBadge.Font = Enum.Font.GothamBold
+SubBadge.TextSize = 10
+SubBadge.TextColor3 = Theme.AccentBright
+Instance.new("UICorner", SubBadge).CornerRadius = UDim.new(0, 6)
+
+local CloseBtn = Instance.new("TextButton", TopBar)
+CloseBtn.Size = UDim2.new(0, 28, 0, 28)
+CloseBtn.Position = UDim2.new(1, -38, 0.5, -14)
+CloseBtn.BackgroundColor3 = Theme.Element
+CloseBtn.Text = "X"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 13
+CloseBtn.TextColor3 = Theme.Text
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0, 8)
+makeDraggable(TopBar, MainFrame)
+
+local menuOpen = true
+local function setMenuState(state: boolean)
+	menuOpen = state
+	MainFrame.Visible = state
+	TweenService:Create(btnStroke, TweenInfo.new(0.2), {
+		Color = state and Theme.AccentBright or Theme.Stroke
+	}):Play()
+end
+
+ToggleMenuBtn.MouseButton1Click:Connect(function()
+	setMenuState(not menuOpen)
+end)
+
+CloseBtn.MouseButton1Click:Connect(function()
+	setMenuState(false)
+end)
+
+-- Área de Pastas com Rolagem
+local Scroll = Instance.new("ScrollingFrame", MainFrame)
+Scroll.Size = UDim2.new(1, -16, 1, -60)
+Scroll.Position = UDim2.new(0, 8, 0, 54)
+Scroll.BackgroundTransparency = 1
+Scroll.BorderSizePixel = 0
+Scroll.ScrollBarThickness = 3
+Scroll.ScrollBarImageColor3 = Theme.Accent
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+Scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local ScrollLayout = Instance.new("UIListLayout", Scroll)
+ScrollLayout.Padding = UDim.new(0, 8)
+ScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- ==============================
+-- COMPONENTES DE PASTA E CONTROLES
+-- ==============================
+local function createFolder(titleText: string, defaultOpen: boolean?)
+	local isOpen = (defaultOpen == true)
+
+	local FolderCard = Instance.new("Frame", Scroll)
+	FolderCard.Size = UDim2.new(1, -4, 0, 0)
+	FolderCard.AutomaticSize = Enum.AutomaticSize.Y
+	FolderCard.BackgroundColor3 = Theme.Folder
+	FolderCard.BorderSizePixel = 0
+	Instance.new("UICorner", FolderCard).CornerRadius = UDim.new(0, 11)
+
+	local cardStroke = Instance.new("UIStroke", FolderCard)
+	cardStroke.Color = Theme.Stroke
+	cardStroke.Thickness = 1
+
+	local FolderBtn = Instance.new("TextButton", FolderCard)
+	FolderBtn.Size = UDim2.new(1, 0, 0, 38)
+	FolderBtn.BackgroundColor3 = isOpen and Theme.FolderOpen or Theme.Folder
+	FolderBtn.Text = ""
+	FolderBtn.AutoButtonColor = false
+	Instance.new("UICorner", FolderBtn).CornerRadius = UDim.new(0, 11)
+
+	local FolderTitle = Instance.new("TextLabel", FolderBtn)
+	FolderTitle.Size = UDim2.new(1, -60, 1, 0)
+	FolderTitle.Position = UDim2.new(0, 12, 0, 0)
+	FolderTitle.BackgroundTransparency = 1
+	FolderTitle.Text = "📁  " .. string.upper(titleText)
+	FolderTitle.Font = Enum.Font.GothamBold
+	FolderTitle.TextSize = 12
+	FolderTitle.TextXAlignment = Enum.TextXAlignment.Left
+	FolderTitle.TextColor3 = Theme.AccentBright
+
+	local ArrowLabel = Instance.new("TextLabel", FolderBtn)
+	ArrowLabel.Size = UDim2.new(0, 28, 1, 0)
+	ArrowLabel.Position = UDim2.new(1, -34, 0, 0)
+	ArrowLabel.BackgroundTransparency = 1
+	ArrowLabel.Text = isOpen and "▾" or "▸"
+	ArrowLabel.Font = Enum.Font.GothamBold
+	ArrowLabel.TextSize = 14
+	ArrowLabel.TextColor3 = Theme.Text
+
+	local ContentFrame = Instance.new("Frame", FolderCard)
+	ContentFrame.Size = UDim2.new(1, 0, 0, 0)
+	ContentFrame.Position = UDim2.new(0, 0, 0, 38)
+	ContentFrame.AutomaticSize = Enum.AutomaticSize.Y
+	ContentFrame.BackgroundTransparency = 1
+	ContentFrame.Visible = isOpen
+
+	local contentPad = Instance.new("UIPadding", ContentFrame)
+	contentPad.PaddingTop = UDim.new(0, 6)
+	contentPad.PaddingBottom = UDim.new(0, 10)
+	contentPad.PaddingLeft = UDim.new(0, 10)
+	contentPad.PaddingRight = UDim.new(0, 10)
+
+	local contentLayout = Instance.new("UIListLayout", ContentFrame)
+	contentLayout.Padding = UDim.new(0, 7)
+	contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+	local function setOpen(state: boolean)
+		isOpen = state
+		ContentFrame.Visible = isOpen
+		ArrowLabel.Text = isOpen and "▾" or "▸"
+		TweenService:Create(FolderBtn, TweenInfo.new(0.16), {
+			BackgroundColor3 = isOpen and Theme.FolderOpen or Theme.Folder
+		}):Play()
+		TweenService:Create(cardStroke, TweenInfo.new(0.16), {
+			Color = isOpen and Theme.Accent or Theme.Stroke
+		}):Play()
+	end
+
+	FolderBtn.MouseButton1Click:Connect(function()
+		setOpen(not isOpen)
+	end)
+
+	return ContentFrame
+end
+
+local function createToggle(parent: Instance, labelText: string, defaultValue: boolean, callback: (boolean) -> ())
+	local state = defaultValue
+	local Row = Instance.new("TextButton", parent)
+	Row.Size = UDim2.new(1, 0, 0, 34)
+	Row.BackgroundColor3 = Theme.Element
+	Row.Text = ""
+	Row.AutoButtonColor = false
+	Instance.new("UICorner", Row).CornerRadius = UDim.new(0, 8)
+
+	local Label = Instance.new("TextLabel", Row)
+	Label.Size = UDim2.new(1, -60, 1, 0)
+	Label.Position = UDim2.new(0, 10, 0, 0)
+	Label.BackgroundTransparency = 1
+	Label.Text = labelText
+	Label.Font = Enum.Font.GothamMedium
+	Label.TextSize = 12
+	Label.TextXAlignment = Enum.TextXAlignment.Left
+	Label.TextColor3 = Theme.Text
+
+	local Switch = Instance.new("Frame", Row)
+	Switch.Size = UDim2.new(0, 40, 0, 20)
+	Switch.Position = UDim2.new(1, -50, 0.5, -10)
+	Switch.BackgroundColor3 = state and Theme.Accent or Theme.Off
+	Instance.new("UICorner", Switch).CornerRadius = UDim.new(1, 0)
+
+	local Knob = Instance.new("Frame", Switch)
+	Knob.Size = UDim2.new(0, 14, 0, 14)
+	Knob.Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+	Knob.BackgroundColor3 = Color3.new(1, 1, 1)
+	Instance.new("UICorner", Knob).CornerRadius = UDim.new(1, 0)
+
+	local function setVisual(newState: boolean)
+		state = newState
+		TweenService:Create(Switch, TweenInfo.new(0.18), {
+			BackgroundColor3 = state and Theme.Accent or Theme.Off
+		}):Play()
+		TweenService:Create(Knob, TweenInfo.new(0.18), {
+			Position = state and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+		}):Play()
+	end
+
+	Row.MouseButton1Click:Connect(function()
+		setVisual(not state)
+		callback(state)
+	end)
+
+	return setVisual
+end
+
+local function createSlider(parent: Instance, labelText: string, minVal: number, maxVal: number, defaultVal: number, decimals: number, callback: (number) -> ())
+	local currentVal = defaultVal
+	local dragging = false
+	local Box = Instance.new("Frame", parent)
+	Box.Size = UDim2.new(1, 0, 0, 48)
+	Box.BackgroundColor3 = Theme.Element
+	Instance.new("UICorner", Box).CornerRadius = UDim.new(0, 8)
+
+	local Label = Instance.new("TextLabel", Box)
+	Label.Size = UDim2.new(0.65, 0, 0, 22)
+	Label.Position = UDim2.new(0, 10, 0, 4)
+	Label.BackgroundTransparency = 1
+	Label.Text = labelText
+	Label.Font = Enum.Font.GothamMedium
+	Label.TextSize = 12
+	Label.TextXAlignment = Enum.TextXAlignment.Left
+	Label.TextColor3 = Theme.Text
+
+	local ValueLabel = Instance.new("TextLabel", Box)
+	ValueLabel.Size = UDim2.new(0.35, -10, 0, 22)
+	ValueLabel.Position = UDim2.new(0.65, 0, 0, 4)
+	ValueLabel.BackgroundTransparency = 1
+	ValueLabel.Text = tostring(currentVal)
+	ValueLabel.Font = Enum.Font.GothamBold
+	ValueLabel.TextSize = 12
+	ValueLabel.TextXAlignment = Enum.TextXAlignment.Right
+	ValueLabel.TextColor3 = Theme.AccentBright
+
+	local Track = Instance.new("Frame", Box)
+	Track.Size = UDim2.new(1, -20, 0, 6)
+	Track.Position = UDim2.new(0, 10, 0, 32)
+	Track.BackgroundColor3 = Theme.Off
+	Instance.new("UICorner", Track).CornerRadius = UDim.new(1, 0)
+
+	local initialPct = math.clamp((currentVal - minVal) / (maxVal - minVal), 0, 1)
+	local Fill = Instance.new("Frame", Track)
+	Fill.Size = UDim2.new(initialPct, 0, 1, 0)
+	Fill.BackgroundColor3 = Theme.Accent
+	Instance.new("UICorner", Fill).CornerRadius = UDim.new(1, 0)
+
+	local function updateFromInput(inputPosX: number)
+		local relX = math.clamp((inputPosX - Track.AbsolutePosition.X) / Track.AbsoluteSize.X, 0, 1)
+		local rawVal = minVal + (maxVal - minVal) * relX
+		local mult = 10 ^ decimals
+		currentVal = math.floor(rawVal * mult + 0.5) / mult
+		Fill.Size = UDim2.new(relX, 0, 1, 0)
+		ValueLabel.Text = tostring(currentVal)
+		callback(currentVal)
+	end
+
+	Track.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			updateFromInput(input.Position.X)
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			updateFromInput(input.Position.X)
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+		end
+	end)
+end
+
+-- ==============================
+-- PASTAS DO MENU
+-- ==============================
+local AimFolder = createFolder("Aimbot", true)
+createToggle(AimFolder, "Ativar Aimbot (Requer FOV)", Config.Aimbot.Enabled, function(v)
+	Config.Aimbot.Enabled = v
+end)
+
+local setHeadVisual, setTorsoVisual
+setHeadVisual = createToggle(AimFolder, "Head (Grudar na Cabeça)", Config.Aimbot.TargetPart == "Head", function(v)
+	Config.Aimbot.TargetPart = v and "Head" or "Torso"
+	if setTorsoVisual then setTorsoVisual(not v) end
+end)
+setTorsoVisual = createToggle(AimFolder, "Tronco (Grudar no Peito)", Config.Aimbot.TargetPart == "Torso", function(v)
+	Config.Aimbot.TargetPart = v and "Torso" or "Head"
+	if setHeadVisual then setHeadVisual(not v) end
+end)
+
+createToggle(AimFolder, "Não Grudar na Parede (Wall Check)", Config.Aimbot.WallCheck, function(v)
+	Config.Aimbot.WallCheck = v
+end)
+createSlider(AimFolder, "Suavidade da Mira", 0.05, 1.0, Config.Aimbot.Smoothness, 2, function(v)
+	Config.Aimbot.Smoothness = v
+end)
+
+local FovFolder = createFolder("FOV (Alinhada à Mira)", false)
+createToggle(FovFolder, "Ativar FOV", Config.FOV.Enabled, function(v)
+	Config.FOV.Enabled = v
+end)
+createToggle(FovFolder, "Mostrar Círculo FOV", Config.FOV.ShowCircle, function(v)
+	Config.FOV.ShowCircle = v
+end)
+createSlider(FovFolder, "Tamanho da FOV", 30, 450, Config.FOV.Radius, 0, function(v)
+	Config.FOV.Radius = v
+end)
+createSlider(FovFolder, "Ajuste Vertical FOV (Y)", -80, 80, Config.FOV.OffsetY, 0, function(v)
+	Config.FOV.OffsetY = v
+end)
+
+local EspFolder = createFolder("ESP", true)
+createToggle(EspFolder, "ESP Inimigo Vermelho (Atrás da Parede)", Config.ESP.Enabled, function(v)
+	Config.ESP.Enabled = v
+	Config.ESP.HighlightEnemyRed = v
+end)
+createToggle(EspFolder, "ESP Esqueleto", Config.ESP.Skeleton, function(v)
+	Config.ESP.Skeleton = v
+end)
+
+local FilterFolder = createFolder("Filtros", false)
+createToggle(FilterFolder, "Ignorar Aliados (Team Check)", Config.TeamCheck, function(v)
+	Config.TeamCheck = v
+end)
+-- ==============================
+-- LÓGICA PRINCIPAL
+-- ==============================
+local R15_BONES = {
+	{"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"},
+	{"UpperTorso", "LeftUpperArm"}, {"LeftUpperArm", "LeftLowerArm"}, {"LeftLowerArm", "LeftHand"},
+	{"UpperTorso", "RightUpperArm"}, {"RightUpperArm", "RightLowerArm"}, {"RightLowerArm", "RightHand"},
+	{"LowerTorso", "LeftUpperLeg"}, {"LeftUpperLeg", "LeftLowerLeg"}, {"LeftLowerLeg", "LeftFoot"},
+	{"LowerTorso", "RightUpperLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"RightLowerLeg", "RightFoot"}
+}
+local R6_BONES = {
+	{"Head", "Torso"}, {"Torso", "Left Arm"}, {"Torso", "Right Arm"}, {"Torso", "Left Leg"}, {"Torso", "Right Leg"}
+}
+local FALLBACK_BONES = {{"Head", "HumanoidRootPart"}}
+
+local enemyHighlights: {[Player]: Highlight} = {}
+local skeletonPool: {[Player]: {Line}} = {}
+local MAX_BONES = math.max(#R15_BONES, #R6_BONES, #FALLBACK_BONES)
+
+local function getAimOrigin(): Vector2
+	local vp = Camera.ViewportSize
+	return Vector2.new(vp.X * 0.5 + Config.FOV.OffsetX, vp.Y * 0.5 + Config.FOV.OffsetY)
+end
+
+local function hasNativeBlueHighlight(character: Model): boolean
+	for _, obj in ipairs(character:GetChildren()) do
+		if obj:IsA("Highlight") and obj.Name ~= "HT2N_EnemyRedESP" then
+			local c = obj.OutlineColor
+			if c.B > c.R + 0.2 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function isTeammate(player: Player): boolean
+	if not Config.TeamCheck then return false end
+	if player == LocalPlayer then return true end
+	if LocalPlayer.Team and player.Team then
+		return LocalPlayer.Team == player.Team
+	end
+	if LocalPlayer.TeamColor and player.TeamColor and not LocalPlayer.Neutral and not player.Neutral then
+		return LocalPlayer.TeamColor == player.TeamColor
+	end
+	if player.Character and hasNativeBlueHighlight(player.Character) then
+		return true
+	end
+	return false
+end
+
+local function isCharacterAlive(character: Model?): boolean
+	if not character then return false end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart") or character:FindFirstChildWhichIsA("BasePart")
+	return humanoid and (root ~= nil and humanoid.Health > 0) or (root ~= nil)
+end
+
+local function getTargetBodyPart(character: Model): BasePart?
+	if Config.Aimbot.TargetPart == "Torso" then
+		return character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso") or character:FindFirstChild("HumanoidRootPart")
+	end
+	return character:FindFirstChild("Head") or character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.IgnoreWater = true
+
+local function isTargetVisible(targetPart: BasePart, targetChar: Model): boolean
+	if not Config.Aimbot.WallCheck then
+		return true
+	end
+	local origin = Camera.CFrame.Position
+	local ignoreList = {Camera}
+	if LocalPlayer.Character then
+		table.insert(ignoreList, LocalPlayer.Character)
+	end
+	rayParams.FilterDescendantsInstances = ignoreList
+	local result = workspace:Raycast(origin, targetPart.Position - origin, rayParams)
+	return not result or result.Instance:IsDescendantOf(targetChar)
+end
+
+local function removeEnemyHighlight(player: Player)
+	local hl = enemyHighlights[player]
+	if hl then
+		hl:Destroy()
+		enemyHighlights[player] = nil
+	end
+end
+
+local function updateEnemyHighlightESP()
+	local enabled = Config.ESP.Enabled and Config.ESP.HighlightEnemyRed
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player == LocalPlayer then continue end
+		local char = player.Character
+		if not (enabled and not isTeammate(player) and isCharacterAlive(char)) then
+			removeEnemyHighlight(player)
+			continue
+		end
+
+		local hl = enemyHighlights[player]
+		if not hl or hl.Parent ~= char then
+			if hl then hl:Destroy() end
+			hl = Instance.new("Highlight")
+			hl.Name = "HT2N_EnemyRedESP"
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			hl.FillColor = Color3.fromRGB(255, 45, 45)
+			hl.OutlineColor = Color3.fromRGB(255, 90, 90)
+			hl.FillTransparency = 0.45
+			hl.OutlineTransparency = 0
+			hl.Adornee = char
+			hl.Parent = char
+			enemyHighlights[player] = hl
+		else
+			hl.FillColor = Color3.fromRGB(255, 45, 45)
+			hl.OutlineColor = Color3.fromRGB(255, 90, 90)
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			hl.Enabled = true
+		end
+	end
+end
+
+local fovCircle = Drawing.new("Circle")
+fovCircle.Thickness = 1.5
+fovCircle.NumSides = 64
+fovCircle.Color = Color3.fromRGB(188, 128, 255)
+fovCircle.Filled = false
+fovCircle.Visible = false
+
+local function updateFOVCircle()
+	local active = Config.FOV.Enabled and Config.FOV.ShowCircle
+	fovCircle.Visible = active
+	if active then
+		fovCircle.Position = getAimOrigin()
+		fovCircle.Radius = Config.FOV.Radius
+	end
+end
+
+local function getCandidateTargetInFOV(): BasePart?
+	if not Config.FOV.Enabled then return nil end
+	local aimOrigin = getAimOrigin()
+	local bestPart: BasePart? = nil
+	local shortestDist = Config.FOV.Radius
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and not isTeammate(player) then
+			local char = player.Character
+			if isCharacterAlive(char) then
+				local targetPart = getTargetBodyPart(char)
+				if targetPart and targetPart:IsA("BasePart") then
+					local screenPos, onScreen = Camera:WorldToViewportPoint(targetPart.Position)
+					if onScreen and screenPos.Z > 0 then
+						local dist = (Vector2.new(screenPos.X, screenPos.Y) - aimOrigin).Magnitude
+						if dist <= shortestDist and isTargetVisible(targetPart, char) then
+							shortestDist = dist
+							bestPart = targetPart
+						end
+					end
+				end
+			end
+		end
+	end
+	return bestPart
+end
+
+local function stepAimbot()
+	if not Config.FOV.Enabled or not Config.Aimbot.Enabled then return end
+	local targetPart = getCandidateTargetInFOV()
+	if not targetPart then return end
+
+	local currentCF = Camera.CFrame
+	local targetCF = CFrame.lookAt(currentCF.Position, targetPart.Position)
+	Camera.CFrame = currentCF:Lerp(targetCF, math.clamp(Config.Aimbot.Smoothness, 0.01, 1))
+end
+
+local function getRigBones(character: Model)
+	if character:FindFirstChild("UpperTorso") then
+		return R15_BONES
+	elseif character:FindFirstChild("Torso") then
+		return R6_BONES
+	end
+	return FALLBACK_BONES
+end
+
+local function ensureSkeletonLines(player: Player): {Line}
+	if skeletonPool[player] then return skeletonPool[player] end
+	local lines = {}
+	for i = 1, MAX_BONES do
+		local line = Drawing.new("Line")
+		line.Thickness = 2
+		line.Color = Color3.fromRGB(255, 65, 65)
+		line.Visible = false
+		lines[i] = line
+	end
+	skeletonPool[player] = lines
+	return lines
+end
+
+local function hidePlayerSkeleton(player: Player)
+	local lines = skeletonPool[player]
+	if not lines then return end
+	for _, line in ipairs(lines) do
+		line.Visible = false
+	end
+end
+
+local function removePlayerSkeleton(player: Player)
+	local lines = skeletonPool[player]
+	if not lines then return end
+	for _, line in ipairs(lines) do
+		line:Remove()
+	end
+	skeletonPool[player] = nil
+end
+
+local function updateSkeletonESP()
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player == LocalPlayer then continue end
+		local lines = ensureSkeletonLines(player)
+		local char = player.Character
+		if not (Config.ESP.Enabled and Config.ESP.Skeleton and not isTeammate(player) and isCharacterAlive(char)) then
+			hidePlayerSkeleton(player)
+			continue
+		end
+
+		local bones = getRigBones(char)
+		for i = 1, MAX_BONES do
+			local line, pair = lines[i], bones[i]
+			if not pair then
+				line.Visible = false
+				continue
+			end
+
+			local partA, partB = char:FindFirstChild(pair[1]), char:FindFirstChild(pair[2])
+			if partA and partB and partA:IsA("BasePart") and partB:IsA("BasePart") then
+				local posA, onScreenA = Camera:WorldToViewportPoint(partA.Position)
+				local posB, onScreenB = Camera:WorldToViewportPoint(partB.Position)
+				if onScreenA and onScreenB and posA.Z > 0 and posB.Z > 0 then
+					line.From = Vector2.new(posA.X, posA.Y)
+					line.To = Vector2.new(posB.X, posB.Y)
+					line.Visible = true
+				else
+					line.Visible = false
+				end
+			else
+				line.Visible = false
+			end
+		end
+	end
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	removePlayerSkeleton(player)
+	removeEnemyHighlight(player)
+end)
+
+RunService.RenderStepped:Connect(function()
+	Camera = workspace.CurrentCamera
+	if not Camera then return end
+	updateFOVCircle()
+	stepAimbot()
+	updateEnemyHighlightESP()
+	updateSkeletonESP()
+end)
